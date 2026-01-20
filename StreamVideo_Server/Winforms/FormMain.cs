@@ -105,12 +105,9 @@ namespace StreamVideo_Server.Winforms
                             resized.Save(ms, ImageFormat.Jpeg);
                             byte[] imgData = ms.ToArray();
 
-                            // --- BẮT ĐẦU MÃ HÓA ---
-                            byte[] encryptedData = SecurityHelper.Encrypt(imgData);
-                            // ----------------------
-
+                            
                             // Gửi dữ liệu đã mã hóa đi
-                            _server.BroadcastVideoFrame(encryptedData);
+                            _server.BroadcastVideoFrame(imgData); // Gửi thẳng ảnh gốc
                         }
                     }
                 }

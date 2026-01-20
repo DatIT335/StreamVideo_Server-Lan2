@@ -39,6 +39,10 @@ namespace StreamVideo_Server.Network
                     await sslStream.AuthenticateAsServerAsync(_serverCert, false, System.Security.Authentication.SslProtocols.Tls13, false);
 
                     ClientSession session = new ClientSession(client, sslStream);
+                    session.OnVideoPacketReceived += (videoData) =>
+                    {
+                        BroadcastVideoFrame(videoData); // Nhận từ 1 người -> Gửi cho tất cả
+                    };
                     _clients.Add(session);
                     _ = Task.Run(() => session.XuLyAsync());
                 }
