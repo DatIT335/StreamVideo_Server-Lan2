@@ -68,8 +68,29 @@ namespace StreamVideo_Server.Network
             try
             {
                 var request = JsonSerializer.Deserialize<BaseRequestDTO>(json);
+
                 if (request.Type == RequestType.LOGIN) XuLyLogin(request.Payload);
                 else if (request.Type == RequestType.LOGOUT) XuLyLogout();
+
+                // --- THÊM ĐOẠN NÀY ---
+                else if (request.Type == RequestType.REGISTER)
+                {
+                    var regData = JsonSerializer.Deserialize<RegisterRequestDTO>(request.Payload);
+                    UserRepository repo = new UserRepository();
+
+                    bool thanhCong = repo.DangKy(regData.Username, regData.Password);
+
+                    // Gửi phản hồi về cho Client (Dùng lại LoginResponseDTO để báo kết quả cho lẹ)
+                    var response = new LoginResponseDTO
+                    {
+                        ThanhCong = thanhCong,
+                        ThongBao = thanhCong ? "Đăng ký thành công!" : "Tên đăng nhập đã tồn tại!"
+                    };
+
+                    // Gửi gói tin Type 1 (Lệnh/Phản hồi) về Client
+                    GuiDuLieu(1, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(response)));
+                }
+                // ---------------------
             }
             catch { }
         }
