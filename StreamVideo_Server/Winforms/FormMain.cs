@@ -150,9 +150,9 @@ namespace StreamVideo_Server.Winforms
 
         private void btnScanNetwork_Click(object sender, EventArgs e)
         {
-            // Mở Form Quét Mạng lên
-            FormScanner scanner = new FormScanner();
-            scanner.Show(); // Show() để vừa stream vừa quét được, ShowDialog() thì sẽ chặn stream
+            // Truyền biến _server sang cho FormScanner dùng
+            FormScanner scanForm = new FormScanner(_server);
+            scanForm.Show();
         }
         private void GhiLog(string msg)
         {

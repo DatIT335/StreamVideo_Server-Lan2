@@ -15,8 +15,10 @@ namespace StreamVideo_Server.Network
         private BinaryReader _reader;
         private BinaryWriter _writer;
 
-        // Sự kiện quan trọng để báo ra ngoài
+        // --- KHAI BÁO 2 SỰ KIỆN QUAN TRỌNG ---
         public event Action<byte[]> OnVideoPacketReceived;
+        public event Action<byte[]> OnAudioPacketReceived; // Mới thêm cái này
+        // -------------------------------------
 
         public bool IsLoggedIn { get; private set; } = false;
         public string Username { get; private set; } = "";
@@ -39,27 +41,37 @@ namespace StreamVideo_Server.Network
                     byte type = _reader.ReadByte();
                     byte[] payload = _reader.ReadBytes(length);
 
-                    if (type == 1) // LOGIN
+                    if (type == 1) // LOGIN/LOGOUT
                     {
                         string json = Encoding.UTF8.GetString(payload);
                         ProcessJsonRequest(json);
                     }
-                    else if (type == 2) // VIDEO TỪ CLIENT (QUAN TRỌNG)
+                    else if (type == 2) // VIDEO TỪ CLIENT
                     {
-                        // Nhận được video từ Client này -> Báo cho Server để gửi cho người khác
                         OnVideoPacketReceived?.Invoke(payload);
+                    }
+                    else if (type == 3) // AUDIO TỪ CLIENT (Mới thêm)
+                    {
+                        OnAudioPacketReceived?.Invoke(payload);
                     }
                 }
             }
             catch { XuLyLogout(); }
-            finally { _sslStream.Close(); Client.Close(); }
+            finally
+            {
+                try { _sslStream.Close(); Client.Close(); } catch { }
+            }
         }
 
         private void ProcessJsonRequest(string json)
         {
-            var request = JsonSerializer.Deserialize<BaseRequestDTO>(json);
-            if (request.Type == RequestType.LOGIN) XuLyLogin(request.Payload);
-            else if (request.Type == RequestType.LOGOUT) XuLyLogout();
+            try
+            {
+                var request = JsonSerializer.Deserialize<BaseRequestDTO>(json);
+                if (request.Type == RequestType.LOGIN) XuLyLogin(request.Payload);
+                else if (request.Type == RequestType.LOGOUT) XuLyLogout();
+            }
+            catch { }
         }
 
         private void XuLyLogin(string payload)
