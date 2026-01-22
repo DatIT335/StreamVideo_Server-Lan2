@@ -22,7 +22,6 @@ namespace StreamVideo_Server.Winforms
             InitializeComponent();
         }
 
-        // Bỏ qua Form_Load
         private void FormMain_Load(object sender, EventArgs e) { }
 
         private async void btnStart_Click(object sender, EventArgs e)
@@ -56,7 +55,11 @@ namespace StreamVideo_Server.Winforms
                 {
                     _waveIn = new WaveInEvent();
                     _waveIn.DeviceNumber = 0;
-                    _waveIn.WaveFormat = new WaveFormat(44100, 1);
+
+                    // --- SỬA QUAN TRỌNG: ĐỒNG BỘ 8000Hz VỚI CLIENT ---
+                    // (Nếu để 44100Hz thì Client nghe sẽ bị méo tiếng)
+                    _waveIn.WaveFormat = new WaveFormat(8000, 1);
+
                     _waveIn.DataAvailable += Audio_DataAvailable;
                     _waveIn.StartRecording();
                     GhiLog("Đã bật Microphone.");
@@ -75,7 +78,7 @@ namespace StreamVideo_Server.Winforms
             }
         }
 
-        // Xử lý HÌNH ẢNH (Đã tắt Preview để có thể xóa PictureBox)
+        // Xử lý HÌNH ẢNH
         private void Video_NewFrame(object sender, NewFrameEventArgs eventArgs)
         {
             if (_server == null) return;
@@ -83,19 +86,6 @@ namespace StreamVideo_Server.Winforms
             {
                 using (Bitmap originalFrame = (Bitmap)eventArgs.Frame.Clone())
                 {
-                    // A. HIỂN THỊ LÊN SERVER (PREVIEW)
-                   
-                    /*try
-                    {
-                        pbPreview.Invoke(new Action(() =>
-                        {
-                            if (pbPreview.Image != null) pbPreview.Image.Dispose();
-                            pbPreview.Image = (Bitmap)originalFrame.Clone();
-                        }));
-                    }
-                    catch { }*/
-                    
-
                     // B. GỬI CHO CLIENT
                     // Resize về 640x480 để giảm dung lượng mạng
                     using (Bitmap resized = new Bitmap(originalFrame, new Size(640, 480)))
@@ -105,9 +95,9 @@ namespace StreamVideo_Server.Winforms
                             resized.Save(ms, ImageFormat.Jpeg);
                             byte[] imgData = ms.ToArray();
 
-                            
-                            // Gửi dữ liệu đã mã hóa đi
-                            _server.BroadcastVideoFrame(imgData); // Gửi thẳng ảnh gốc
+                            // --- SỬA LỖI CS7036: THÊM null VÀO CUỐI ---
+                            // null nghĩa là "Server gửi", gửi cho tất cả mọi người
+                            _server.BroadcastVideoFrame(imgData, null);
                         }
                     }
                 }
@@ -119,9 +109,16 @@ namespace StreamVideo_Server.Winforms
         private void Audio_DataAvailable(object sender, WaveInEventArgs e)
         {
             if (_server == null) return;
-            byte[] audioData = new byte[e.BytesRecorded];
-            Array.Copy(e.Buffer, audioData, e.BytesRecorded);
-            _server.BroadcastAudio(audioData);
+
+            try
+            {
+                byte[] audioData = new byte[e.BytesRecorded];
+                Array.Copy(e.Buffer, audioData, e.BytesRecorded);
+
+                // --- SỬA LỖI CS7036: THÊM null VÀO CUỐI ---
+                _server.BroadcastAudio(audioData, null);
+            }
+            catch { }
         }
 
         private void btnStop_Click(object sender, EventArgs e)
@@ -129,7 +126,7 @@ namespace StreamVideo_Server.Winforms
             // Tắt Mic
             if (_waveIn != null)
             {
-                _waveIn.StopRecording();
+                try { _waveIn.StopRecording(); } catch { }
                 _waveIn.Dispose();
                 _waveIn = null;
             }
@@ -154,10 +151,15 @@ namespace StreamVideo_Server.Winforms
             FormScanner scanForm = new FormScanner(_server);
             scanForm.Show();
         }
+
         private void GhiLog(string msg)
         {
-            if (InvokeRequired) { Invoke(new Action<string>(GhiLog), msg); return; }
-            lstLog.Items.Add(msg);
+            try
+            {
+                if (InvokeRequired) { Invoke(new Action<string>(GhiLog), msg); return; }
+                lstLog.Items.Add(msg);
+            }
+            catch { }
         }
     }
 }
