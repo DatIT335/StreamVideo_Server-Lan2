@@ -95,8 +95,8 @@ namespace StreamVideo_Server.Winforms
                             resized.Save(ms, ImageFormat.Jpeg);
                             byte[] imgData = ms.ToArray();
 
-                            // --- SỬA LỖI CS7036: THÊM null VÀO CUỐI ---
-                            // null nghĩa là "Server gửi", gửi cho tất cả mọi người
+                            // --- SỬA: Gửi ảnh gốc (Raw), để TcpServer lo việc mã hóa ---
+                            // Tham số thứ 2 là 'null' vì Server là người gửi (không cần loại trừ ai, hoặc gửi cho tất cả)
                             _server.BroadcastVideoFrame(imgData, null);
                         }
                     }

@@ -15,13 +15,12 @@ namespace StreamVideo_Server.Network
         private BinaryReader _reader;
         private BinaryWriter _writer;
 
-        // --- KHAI BÁO 2 SỰ KIỆN QUAN TRỌNG ---
-        public event Action<byte[]> OnVideoPacketReceived;
-        public event Action<byte[]> OnAudioPacketReceived; // Mới thêm cái này
-        // -------------------------------------
-
         public bool IsLoggedIn { get; private set; } = false;
         public string Username { get; private set; } = "";
+
+        // --- THÊM 2 SỰ KIỆN NÀY ---
+        public event Action<byte[]> OnVideoPacketReceived;
+        public event Action<byte[]> OnAudioPacketReceived;
 
         public ClientSession(TcpClient client, SslStream sslStream)
         {
@@ -41,22 +40,26 @@ namespace StreamVideo_Server.Network
                     byte type = _reader.ReadByte();
                     byte[] payload = _reader.ReadBytes(length);
 
-                    if (type == 1) // LOGIN/LOGOUT
+                    if (type == 1) // LOGIN
                     {
                         string json = Encoding.UTF8.GetString(payload);
                         ProcessJsonRequest(json);
                     }
-                    else if (type == 2) // VIDEO TỪ CLIENT
+                    else if (type == 2) // VIDEO (CLIENT GỬI LÊN)
                     {
+                        // Kích hoạt sự kiện để TcpServer biết mà Broadcast
                         OnVideoPacketReceived?.Invoke(payload);
                     }
-                    else if (type == 3) // AUDIO TỪ CLIENT (Mới thêm)
+                    else if (type == 3) // AUDIO (CLIENT GỬI LÊN)
                     {
                         OnAudioPacketReceived?.Invoke(payload);
                     }
                 }
             }
-            catch { XuLyLogout(); }
+            catch
+            {
+                XuLyLogout();
+            }
             finally
             {
                 try { _sslStream.Close(); Client.Close(); } catch { }
@@ -68,29 +71,8 @@ namespace StreamVideo_Server.Network
             try
             {
                 var request = JsonSerializer.Deserialize<BaseRequestDTO>(json);
-
                 if (request.Type == RequestType.LOGIN) XuLyLogin(request.Payload);
                 else if (request.Type == RequestType.LOGOUT) XuLyLogout();
-
-                // --- THÊM ĐOẠN NÀY ---
-                else if (request.Type == RequestType.REGISTER)
-                {
-                    var regData = JsonSerializer.Deserialize<RegisterRequestDTO>(request.Payload);
-                    UserRepository repo = new UserRepository();
-
-                    bool thanhCong = repo.DangKy(regData.Username, regData.Password);
-
-                    // Gửi phản hồi về cho Client (Dùng lại LoginResponseDTO để báo kết quả cho lẹ)
-                    var response = new LoginResponseDTO
-                    {
-                        ThanhCong = thanhCong,
-                        ThongBao = thanhCong ? "Đăng ký thành công!" : "Tên đăng nhập đã tồn tại!"
-                    };
-
-                    // Gửi gói tin Type 1 (Lệnh/Phản hồi) về Client
-                    GuiDuLieu(1, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(response)));
-                }
-                // ---------------------
             }
             catch { }
         }
@@ -109,7 +91,11 @@ namespace StreamVideo_Server.Network
                 repo.GhiLichSu(Username, "Đăng nhập", ipClient);
             }
 
-            var response = new LoginResponseDTO { ThanhCong = hopLe, ThongBao = hopLe ? "OK" : "Fail" };
+            var response = new LoginResponseDTO
+            {
+                ThanhCong = hopLe,
+                ThongBao = hopLe ? "Thành công" : "Sai thông tin"
+            };
             GuiDuLieu(1, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(response)));
         }
 
@@ -118,9 +104,9 @@ namespace StreamVideo_Server.Network
             if (IsLoggedIn)
             {
                 UserRepository repo = new UserRepository();
-                string ipClient = Client.Client.RemoteEndPoint?.ToString();
-                repo.GhiLichSu(Username, "Đăng xuất", ipClient);
+                repo.GhiLichSu(Username, "Đăng xuất", Client.Client.RemoteEndPoint?.ToString());
                 IsLoggedIn = false;
+                Username = "";
             }
         }
 
