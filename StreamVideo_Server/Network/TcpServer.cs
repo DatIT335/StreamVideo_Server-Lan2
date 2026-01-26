@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
+using System.Text;
 
 namespace StreamVideo_Server.Network
 {
@@ -126,19 +127,38 @@ namespace StreamVideo_Server.Network
         }
 
         // --- SỬA ĐỔI 2: Hàm Broadcast nhận thêm tham số 'sender' ---
+        // [TcpServer.cs]
         public void BroadcastVideoFrame(byte[] imageBytes, ClientSession sender)
         {
+            // 1. Lấy tên (Nếu sender null thì là Server gửi)
+            string senderName = (sender != null) ? sender.Username : "Server";
+
+            // 2. Mã hóa hình ảnh
             byte[] encryptedData = AesHelper.Encrypt(imageBytes);
+
+            // 3. ĐÓNG GÓI: [Độ dài tên (4 byte)] + [Tên (N byte)] + [Dữ liệu ảnh]
+            byte[] nameBytes = Encoding.UTF8.GetBytes(senderName);
+            byte[] nameLenBytes = BitConverter.GetBytes(nameBytes.Length);
+
+            List<byte> payload = new List<byte>();
+            payload.AddRange(nameLenBytes); // 4 byte đầu
+            payload.AddRange(nameBytes);    // Tên người gửi
+            payload.AddRange(encryptedData); // Dữ liệu ảnh
+
+            byte[] finalData = payload.ToArray();
 
             lock (_clients)
             {
                 foreach (var session in _clients)
                 {
-                    // QUAN TRỌNG: Nếu là chính người gửi thì KHÔNG gửi lại
+                    // Không gửi ngược lại cho chính người gửi
                     if (session == sender) continue;
 
                     if (session.IsLoggedIn && session.Client.Connected)
-                        session.GuiDuLieu(2, encryptedData);
+                    {
+                        // Gửi gói tin Type 2 với cấu trúc MỚI
+                        session.GuiDuLieu(2, finalData);
+                    }
                 }
             }
         }
