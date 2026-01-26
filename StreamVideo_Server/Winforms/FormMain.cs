@@ -81,28 +81,35 @@ namespace StreamVideo_Server.Winforms
         // Xử lý HÌNH ẢNH
         private void Video_NewFrame(object sender, NewFrameEventArgs eventArgs)
         {
-            if (_server == null) return;
-            try
+            Thread screenThread = new Thread(() =>
             {
-                using (Bitmap originalFrame = (Bitmap)eventArgs.Frame.Clone())
+                if (_server == null) return;
+                try
                 {
-                    // B. GỬI CHO CLIENT
-                    // Resize về 640x480 để giảm dung lượng mạng
-                    using (Bitmap resized = new Bitmap(originalFrame, new Size(640, 480)))
+                    using (Bitmap originalFrame = (Bitmap)eventArgs.Frame.Clone())
                     {
-                        using (MemoryStream ms = new MemoryStream())
+                        // B. GỬI CHO CLIENT
+                        // Resize về 640x480 để giảm dung lượng mạng
+                        using (Bitmap resized = new Bitmap(originalFrame, new Size(640, 480)))
                         {
-                            resized.Save(ms, ImageFormat.Jpeg);
-                            byte[] imgData = ms.ToArray();
+                            using (MemoryStream ms = new MemoryStream())
+                            {
+                                resized.Save(ms, ImageFormat.Jpeg);
+                                byte[] imgData = ms.ToArray();
 
-                            // --- SỬA LỖI CS7036: THÊM null VÀO CUỐI ---
-                            // null nghĩa là "Server gửi", gửi cho tất cả mọi người
-                            _server.BroadcastVideoFrame(imgData, null);
+                                // --- SỬA LỖI CS7036: THÊM null VÀO CUỐI ---
+                                // null nghĩa là "Server gửi", gửi cho tất cả mọi người
+                                _server.BroadcastVideoFrame(imgData, null);
+                            }
                         }
                     }
+                    Thread.Sleep(100);
                 }
-            }
-            catch { }
+                
+                catch { }
+            });
+            
+            screenThread.Start();
         }
 
         // Xử lý ÂM THANH
