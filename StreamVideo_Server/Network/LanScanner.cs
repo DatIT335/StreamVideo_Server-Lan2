@@ -57,7 +57,7 @@ namespace StreamVideo_Server.Network
 
         public static async Task<string> ScanPortsAsync(string ip)
         {
-            int[] commonPorts = { 80, 443, 8080, 21, 22, 3389, 9000 }; // Web, FTP, SSH, RDP, Stream
+            int[] commonPorts = { 80, 443, 8080, 21, 22, 3389, 9000, 9001, 9002 }; // Web, FTP, SSH, RDP, Stream
             List<string> openPorts = new List<string>();
 
             var tasks = commonPorts.Select(async port =>

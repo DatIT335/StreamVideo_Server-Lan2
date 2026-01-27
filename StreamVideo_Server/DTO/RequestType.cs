@@ -7,6 +7,7 @@
     {
         LOGIN,
         STREAM,
-        LOGOUT
+        LOGOUT,
+        REGISTER
     }
 }
